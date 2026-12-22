@@ -21,6 +21,7 @@ const AdminDeleteUser = () => {
   const [suggestions, setSuggestions] = useState<UserSuggestion[]>([]);
   const [selected, setSelected] = useState<UserSuggestion | null>(null);
   const [isSearching, setIsSearching] = useState(false);
+  const [notFoundTerm, setNotFoundTerm] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
 
   // deep link: /me/admin/delete-user?userId=<id>
@@ -51,7 +52,8 @@ const AdminDeleteUser = () => {
       setIsSearching(true);
       const results = await searchUsers(api, term);
       if (!cancelled) {
-        setSuggestions(results);
+        setSuggestions(results ?? []);
+        setNotFoundTerm(results?.length === 0 ? term : '');
         setIsSearching(false);
       }
     }, DEBOUNCE_MS);
@@ -110,6 +112,9 @@ const AdminDeleteUser = () => {
         />
       </FormField>
       {isSearching && <Loader />}
+      {!selected && !isSearching && notFoundTerm && notFoundTerm === search.trim() && (
+        <div>No user found</div>
+      )}
       {!selected && suggestions.length > 0 && (
         <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0' }}>
           {suggestions.map((user) => (

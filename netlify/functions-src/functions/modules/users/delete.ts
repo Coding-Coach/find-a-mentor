@@ -6,17 +6,16 @@ import { DataError } from '../../data/errors';
 import { deleteUser as deleteUserFromAuth0 } from '../../admin/delete';
 import { success } from '../../utils/response';
 
+// Auth0 goes first: if it fails, the user is still in the DB and the delete can be retried
 const deleteUserAccount = async ({ _id, auth0Id }: Pick<User, '_id' | 'auth0Id'>) => {
-  console.log('Deleting user from DB:', { userId: _id.toString(), auth0Id });
+  // imported users who never logged in have no Auth0 account
+  if (auth0Id) {
+    console.log('Deleting user from Auth0:', { userId: _id.toString(), auth0Id });
+    await deleteUserFromAuth0(auth0Id);
+  }
+  console.log('Deleting user from DB:', { userId: _id.toString() });
   const result = await deleteUser(_id);
   console.log('User deleted from DB:', { userId: _id.toString(), result });
-  deleteUserFromAuth0(auth0Id)
-    .then(result => {
-      console.log('User deleted from Auth0:', result);
-    })
-    .catch(error => {
-      console.error('Error deleting user from Auth0:', error);
-    });
   return result;
 };
 

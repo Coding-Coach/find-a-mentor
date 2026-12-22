@@ -48,7 +48,8 @@ export async function searchUsers(apiService: ApiService, query: string) {
     `${paths.USERS}/search`,
     { q: query }
   );
-  return response?.success ? response.data : [];
+  // null means the search failed, as opposed to finding no one
+  return response?.success ? response.data : null;
 }
 
 export async function deleteUserAccount(apiService: ApiService, userId: string) {
