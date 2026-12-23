@@ -27,13 +27,13 @@ const getKey = (header: jwt.JwtHeader, callback: jwt.SigningKeyCallback) => {
   })
 }
 
-export const verifyToken = async (token: string): Promise<jwt.JwtPayload> => {
+export const verifyToken = async (token: string, audience = CLIENT_ID): Promise<jwt.JwtPayload> => {
   return new Promise((resolve, reject) => {
     jwt.verify(
       token,
       getKey,
       {
-        audience: CLIENT_ID,
+        audience,
         issuer: `https://${AUTH0_DOMAIN}/`,
         algorithms: ['RS256']
       },

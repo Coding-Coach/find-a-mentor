@@ -1,6 +1,14 @@
 import axios, { type AxiosResponse } from 'axios'
 import Config from '../config'
 
+export interface Auth0User {
+  user_id: string
+  email: string
+  email_verified?: boolean
+  name: string
+  last_login?: string
+}
+
 class Auth0Service {
   private readonly auth0Domain = Config.auth0.backend.DOMAIN
   private readonly clientId = Config.auth0.backend.CLIENT_ID
@@ -34,6 +42,24 @@ class Auth0Service {
     } catch (error) {
       console.error('getUserProfile, Error:', error)
       throw new Error('Error getting user profile')
+    }
+  }
+
+  // needs the read:users scope
+  async getUsersByEmail(email: string): Promise<Auth0User[]> {
+    try {
+      const { access_token } = await this.getAdminAccessToken();
+      const response = await axios.get<Auth0User[]>(`https://${this.auth0Domain}/api/v2/users-by-email`, {
+        // Auth0 stores database-connection emails in lower case
+        params: { email: email.toLowerCase() },
+        headers: {
+          Authorization: `Bearer ${access_token}`,
+        },
+      })
+      return response.data
+    } catch (error) {
+      console.error('getUsersByEmail, Error:', (error as Error).message)
+      throw new Error('Error searching Auth0 users')
     }
   }
 

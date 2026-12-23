@@ -6,7 +6,7 @@ import { DataError } from '../../data/errors';
 import { deleteUser as deleteUserFromAuth0 } from '../../admin/delete';
 import { success } from '../../utils/response';
 import { sendAccountDeleted } from '../../email/emails';
-import { auth0Service } from '../../common/auth0.service';
+import { auth0Service, type Auth0User } from '../../common/auth0.service';
 import type { DeletedBy } from '../../email/interfaces/email.interface';
 
 type DeletableUser = Pick<User, '_id' | 'auth0Id' | 'email' | 'name'>;
@@ -26,16 +26,16 @@ const getNoticeEmail = async ({ _id, auth0Id, email }: DeletableUser) => {
 };
 
 // A failed email must not fail a deletion that already happened
-const notifyAccountDeleted = async ({ _id, name }: DeletableUser, email: string, deletedBy: DeletedBy) => {
+const notifyAccountDeleted = async (userId: string, name: string, email: string, deletedBy: DeletedBy) => {
   try {
     await sendAccountDeleted({ email, name, deletedBy });
   } catch (error) {
-    console.error('Error sending account deleted email:', { userId: _id.toString(), error });
+    console.error('Error sending account deleted email:', { userId, error });
   }
 };
 
 // Auth0 goes first: if it fails, the user is still in the DB and the delete can be retried
-const deleteUserAccount = async (user: DeletableUser, deletedBy: DeletedBy) => {
+export const deleteUserAccount = async (user: DeletableUser, deletedBy: DeletedBy) => {
   const { _id, auth0Id } = user;
   const noticeEmail = await getNoticeEmail(user);
   // imported users who never logged in have no Auth0 account
@@ -47,9 +47,21 @@ const deleteUserAccount = async (user: DeletableUser, deletedBy: DeletedBy) => {
   const result = await deleteUser(_id);
   console.log('User deleted from DB:', { userId: _id.toString(), result });
   if (noticeEmail) {
-    await notifyAccountDeleted(user, noticeEmail, deletedBy);
+    await notifyAccountDeleted(_id.toString(), user.name, noticeEmail, deletedBy);
   }
   return result;
+};
+
+// A login that never got a database record
+export const deleteLoginOnlyAccount = async (
+  { user_id, email, email_verified, name }: Auth0User,
+  deletedBy: DeletedBy
+) => {
+  console.log('Deleting user from Auth0:', { auth0Id: user_id });
+  await deleteUserFromAuth0(user_id);
+  if (email_verified) {
+    await notifyAccountDeleted(user_id, name, email, deletedBy);
+  }
 };
 
 // A user deleting their own account

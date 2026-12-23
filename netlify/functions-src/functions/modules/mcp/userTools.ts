@@ -1,0 +1,81 @@
+import { ObjectId } from 'mongodb';
+import type { Tool } from './protocol';
+import { getUserBy, searchUsers } from '../../data/users';
+import { auth0Service } from '../../common/auth0.service';
+import { deleteLoginOnlyAccount, deleteUserAccount } from '../users/delete';
+
+const isSameEmail = (a?: string, b?: string) => !!a && a.toLowerCase() === b?.toLowerCase();
+
+const requireString = (value: unknown, name: string) => {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new Error(`${name} is required`);
+  }
+  return value.trim();
+};
+
+const findUser: Tool = {
+  name: 'find_user',
+  description:
+    'Find users by email or name. `accounts` are app database records. `logins` are Auth0 accounts with that exact email, which may have no database record.',
+  inputSchema: {
+    type: 'object',
+    properties: { query: { type: 'string', description: 'Email, or part of a name or email' } },
+    required: ['query'],
+  },
+  run: async (args) => {
+    const query = requireString(args.query, 'query');
+    if (query.length < 2) {
+      throw new Error('query must be at least 2 characters');
+    }
+    const [accounts, logins] = await Promise.all([
+      searchUsers(query),
+      query.includes('@') ? auth0Service.getUsersByEmail(query) : [],
+    ]);
+    return {
+      accounts,
+      logins: logins.map(({ user_id, email, email_verified, last_login }) => ({
+        auth0Id: user_id,
+        email,
+        email_verified,
+        last_login,
+      })),
+    };
+  },
+};
+
+const deleteUser: Tool = {
+  name: 'delete_user',
+  description:
+    'Permanently delete a user. Pass `userId` for a database record, or `auth0Id` for a login that has none. `email` must match, as a safety check. Confirm with the person before calling.',
+  inputSchema: {
+    type: 'object',
+    properties: { userId: { type: 'string' }, auth0Id: { type: 'string' }, email: { type: 'string' } },
+    required: ['email'],
+  },
+  run: async (args) => {
+    const email = requireString(args.email, 'email');
+
+    if (args.userId) {
+      const userId = requireString(args.userId, 'userId');
+      const user = ObjectId.isValid(userId) ? await getUserBy('_id', new ObjectId(userId)) : null;
+      if (!user || !isSameEmail(user.email, email)) {
+        throw new Error('No user matches this userId and email');
+      }
+      await deleteUserAccount(user, 'admin');
+      return { deleted: userId };
+    }
+
+    const auth0Id = requireString(args.auth0Id, 'userId or auth0Id');
+    if (await getUserBy('auth0Id', auth0Id)) {
+      throw new Error('This login has a database record. Delete it by userId');
+    }
+    const login = (await auth0Service.getUsersByEmail(email)).find(({ user_id }) => user_id === auth0Id);
+    if (!login) {
+      throw new Error('No login matches this auth0Id and email');
+    }
+    await deleteLoginOnlyAccount(login, 'admin');
+    return { deleted: auth0Id };
+  },
+};
+
+export const userTools = [findUser, deleteUser];
