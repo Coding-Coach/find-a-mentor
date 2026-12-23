@@ -21,7 +21,11 @@ export const sendEmail = async (payload: SendData) => {
       html_body: payload.html,
     };
 
-    console.log('Sending email via SMTP2GO:', payload.to, payload.subject);
+    console.log('Sending email via SMTP2GO:', payload.subject);
+
+    // a hanging provider must not outlive the function that awaits it
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
 
     const response = await fetch('https://api.smtp2go.com/v3/email/send', {
       method: 'POST',
@@ -29,7 +33,8 @@ export const sendEmail = async (payload: SendData) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(emailData),
-    });
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timeout));
 
     if (!response.ok) {
       throw new Error(`SMTP2GO API error: [${response.statusText}] ${await response.text() || 'Unknown error'}`);

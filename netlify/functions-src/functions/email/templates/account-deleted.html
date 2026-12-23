@@ -1,0 +1,21 @@
+<div style="text-align: center; font-size: 18px; line-height: 1.5">
+  <h2 style="font-size: 26px; font-weight: normal">Hello, <%= name %></h2>
+  <h1
+    style="
+      font-size: 32px;
+      line-height: 42px;
+      font-weight: normal;
+      color: #69d5b1;
+    "
+  >
+    Your account was deleted
+  </h1>
+
+  <% if (deletedBy === 'admin') { %>
+  <p>Your Coding Coach account was deleted by an admin.</p>
+  <p>If you didn't expect this, please get in touch with the Coding Coach team.</p>
+  <% } else { %>
+  <p>As you asked, your Coding Coach account has been deleted.</p>
+  <p>If this wasn't you, please get in touch with the Coding Coach team.</p>
+  <% } %>
+</div>

@@ -8,6 +8,16 @@ interface WelcomePayload {
   };
 }
 
+export type DeletedBy = 'admin' | 'self';
+
+interface AccountDeleted {
+  name: 'account-deleted';
+  data: {
+    name: string;
+    deletedBy: DeletedBy;
+  };
+}
+
 interface MentorshipAccepted {
   name: 'mentorship-accepted';
   data: {
@@ -119,6 +129,7 @@ interface MentorApplicationAdminNotification {
 export type EmailParams = Required<Pick<MailData, 'to' | 'subject'>> &
   (
     | WelcomePayload
+    | AccountDeleted
     | MentorshipAccepted
     | MentorshipCancelled
     | MentorshipDeclined

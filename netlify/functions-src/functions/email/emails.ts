@@ -1,5 +1,18 @@
 import type { User } from '../common/interfaces/user.interface';
 import { send } from './client';
+import type { DeletedBy } from './interfaces/email.interface';
+
+export const sendAccountDeleted = async ({ name, email, deletedBy }: { name: string; email: string; deletedBy: DeletedBy; }) => {
+  return send({
+    name: 'account-deleted',
+    to: email,
+    subject: 'Your account was deleted',
+    data: {
+      name,
+      deletedBy,
+    },
+  });
+}
 
 export const sendEmailVerification = async ({ name, email, link }: { name: string; email: string; link: string; }) => {
   return send({
