@@ -6,6 +6,24 @@ import { deleteLoginOnlyAccount, deleteUserAccount } from '../users/delete';
 
 const isSameEmail = (a?: string, b?: string) => !!a && a.toLowerCase() === b?.toLowerCase();
 
+const MAX_ACCOUNTS = 10;
+const FULL_EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+// auth0Id and roles let the caller match accounts to logins
+const findAccounts = async (query: string) => {
+  const matches = await searchUsers(query, MAX_ACCOUNTS + 1);
+  const accounts = await Promise.all(
+    matches.slice(0, MAX_ACCOUNTS).map(async (match) => {
+      const user = await getUserBy('_id', match._id);
+      return { ...match, auth0Id: user?.auth0Id, roles: user?.roles };
+    })
+  );
+  return { accounts, truncated: matches.length > MAX_ACCOUNTS };
+};
+
+const hasAccount = async (email: string) =>
+  (await searchUsers(email)).some((user) => isSameEmail(user.email, email));
+
 const requireString = (value: unknown, name: string) => {
   if (typeof value !== 'string' || !value.trim()) {
     throw new Error(`${name} is required`);
@@ -16,7 +34,7 @@ const requireString = (value: unknown, name: string) => {
 const findUser: Tool = {
   name: 'find_user',
   description:
-    'Find users by email or name. `accounts` are app database records. `logins` are Auth0 accounts with that exact email, which may have no database record.',
+    'Find users by email or name. `accounts` are app database records, at most 10; `truncated` means there are more. `logins` are Auth0 accounts, searched only for a complete email, and may have no database record.',
   inputSchema: {
     type: 'object',
     properties: { query: { type: 'string', description: 'Email, or part of a name or email' } },
@@ -27,12 +45,12 @@ const findUser: Tool = {
     if (query.length < 2) {
       throw new Error('query must be at least 2 characters');
     }
-    const [accounts, logins] = await Promise.all([
-      searchUsers(query),
-      query.includes('@') ? auth0Service.getUsersByEmail(query) : [],
+    const [found, logins] = await Promise.all([
+      findAccounts(query),
+      FULL_EMAIL.test(query) ? auth0Service.getUsersByEmail(query) : [],
     ]);
     return {
-      accounts,
+      ...found,
       logins: logins.map(({ user_id, email, email_verified, last_login }) => ({
         auth0Id: user_id,
         email,
@@ -73,8 +91,10 @@ const deleteUser: Tool = {
     if (!login) {
       throw new Error('No login matches this auth0Id and email');
     }
-    await deleteLoginOnlyAccount(login, 'admin');
-    return { deleted: auth0Id };
+    // an old login of someone who still has an account: don't tell them it was deleted
+    const notify = !(await hasAccount(email));
+    await deleteLoginOnlyAccount(login, 'admin', { notify });
+    return { deleted: auth0Id, notified: notify };
   },
 };
 

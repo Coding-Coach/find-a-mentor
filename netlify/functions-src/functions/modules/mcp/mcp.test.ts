@@ -83,6 +83,51 @@ describe('admin MCP server', () => {
     expect(JSON.parse(result.content[0].text).logins[0].auth0Id).toBe('auth0|1');
   });
 
+  it('searches Auth0 for complete emails only', async () => {
+    (searchUsers as jest.Mock).mockResolvedValue([]);
+
+    const result = await call('find_user', { query: '@acme.com' });
+
+    expect(result.isError).toBe(false);
+    expect(auth0Service.getUsersByEmail).not.toHaveBeenCalled();
+  });
+
+  it('says when there are more accounts, and links them to logins', async () => {
+    (searchUsers as jest.Mock).mockResolvedValue(Array.from({ length: 11 }, (_, i) => ({ _id: i })));
+    (getUserBy as jest.Mock).mockResolvedValue({ ...ADMIN, auth0Id: 'auth0|9' });
+
+    const found = JSON.parse((await call('find_user', { query: 'john' })).content[0].text);
+
+    expect(found.truncated).toBe(true);
+    expect(found.accounts).toHaveLength(10);
+    expect(found.accounts[0].auth0Id).toBe('auth0|9');
+  });
+
+  it('sends no notice when deleting an old login of an existing account', async () => {
+    (auth0Service.getUsersByEmail as jest.Mock).mockResolvedValue([{ user_id: 'auth0|1', email: 'a@b.com' }]);
+    (searchUsers as jest.Mock).mockResolvedValue([{ email: 'A@b.com' }]);
+    givenRecords(null);
+
+    await call('delete_user', { auth0Id: 'auth0|1', email: 'a@b.com' });
+
+    expect(deleteLoginOnlyAccount).toHaveBeenCalledWith(expect.anything(), 'admin', { notify: false });
+  });
+
+  it('answers a batch with an error', async () => {
+    const response = await post([{ jsonrpc: '2.0', id: 1, method: 'ping' }]);
+
+    expect(JSON.parse(response.body).error.code).toBe(-32600);
+  });
+
+  it('hides the details of an outage', async () => {
+    (auth0Service.getUserProfile as jest.Mock).mockRejectedValue(new Error('boom'));
+
+    const response = await post({});
+
+    expect(response.statusCode).toBe(500);
+    expect(response.body).not.toContain('boom');
+  });
+
   it('deletes a record only when the email matches', async () => {
     givenRecords({ _id: id, email: 'a@b.com' }, { _id: id, email: 'a@b.com' });
 
@@ -95,6 +140,7 @@ describe('admin MCP server', () => {
   it('deletes a login only when it has no record', async () => {
     (auth0Service.getUsersByEmail as jest.Mock).mockResolvedValue([{ user_id: 'auth0|1', email: 'a@b.com' }]);
     givenRecords({ _id: id }, null);
+    (searchUsers as jest.Mock).mockResolvedValue([]);
 
     expect((await call('delete_user', { auth0Id: 'auth0|1', email: 'a@b.com' })).isError).toBe(true);
     expect(deleteLoginOnlyAccount).not.toHaveBeenCalled();

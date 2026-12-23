@@ -39,7 +39,7 @@ const serve: ApiHandler = withDB(async (event, context) => {
   }
 
   console.log('MCP request:', { adminId: auth.adminId, method: message?.method, tool: message?.params?.name });
-  const response = await handleMessage(message ?? {}, userTools);
+  const response = await handleMessage(message, userTools);
   return response ? json(response) : { statusCode: 202, body: '' };
 });
 
@@ -58,5 +58,10 @@ export const handler: ApiHandler = async (event, context) => {
   if (event.httpMethod !== 'POST') {
     return error('Method not allowed', 405);
   }
-  return serve(event, context);
+  try {
+    return await serve(event, context);
+  } catch (err) {
+    console.error('MCP request failed:', (err as Error).message);
+    return error('Internal Server Error', 500);
+  }
 };

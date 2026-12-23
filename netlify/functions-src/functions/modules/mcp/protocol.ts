@@ -13,8 +13,10 @@ interface Request {
   params?: Record<string, any>;
 }
 
+const PROTOCOL_VERSION = '2025-06-18';
+
 const reply = (id: Request['id'], result: unknown) => ({ jsonrpc: '2.0', id, result });
-const fail = (id: Request['id'], code: number, message: string) => ({ jsonrpc: '2.0', id, error: { code, message } });
+const fail = (id: Request['id'] | null, code: number, message: string) => ({ jsonrpc: '2.0', id, error: { code, message } });
 const text = (value: string, isError = false) => ({ content: [{ type: 'text', text: value }], isError });
 
 const callTool = async (tool: Tool, args: Record<string, unknown>) => {
@@ -27,14 +29,19 @@ const callTool = async (tool: Tool, args: Record<string, unknown>) => {
 };
 
 // Returns null for notifications, which get no response
-export const handleMessage = async ({ id, method, params }: Request, tools: Tool[]) => {
+export const handleMessage = async (message: Request, tools: Tool[]) => {
+  // batches were dropped from the protocol version this server speaks
+  if (!message || typeof message !== 'object' || Array.isArray(message)) {
+    return fail(null, -32600, 'Invalid request: send one message at a time');
+  }
+  const { id, method, params } = message;
   if (id === undefined) {
     return null;
   }
   switch (method) {
     case 'initialize':
       return reply(id, {
-        protocolVersion: params?.protocolVersion ?? '2025-06-18',
+        protocolVersion: PROTOCOL_VERSION,
         capabilities: { tools: {} },
         serverInfo: { name: 'codingcoach-admin', version: '1.0.0' },
       });

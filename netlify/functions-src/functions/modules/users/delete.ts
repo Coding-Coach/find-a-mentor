@@ -55,11 +55,12 @@ export const deleteUserAccount = async (user: DeletableUser, deletedBy: DeletedB
 // A login that never got a database record
 export const deleteLoginOnlyAccount = async (
   { user_id, email, email_verified, name }: Auth0User,
-  deletedBy: DeletedBy
+  deletedBy: DeletedBy,
+  { notify = true } = {}
 ) => {
   console.log('Deleting user from Auth0:', { auth0Id: user_id });
   await deleteUserFromAuth0(user_id);
-  if (email_verified) {
+  if (notify && email_verified) {
     await notifyAccountDeleted(user_id, name, email, deletedBy);
   }
 };
