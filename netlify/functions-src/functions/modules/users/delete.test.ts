@@ -3,10 +3,14 @@ import { adminDeleteHandler, handler as selfDeleteHandler } from './delete';
 import { deleteUser, getUserBy } from '../../data/users';
 import { deleteUser as deleteUserFromAuth0 } from '../../admin/delete';
 import { sendAccountDeleted } from '../../email/emails';
+import { auth0Service } from '../../common/auth0.service';
 
 jest.mock('../../data/users');
 jest.mock('../../admin/delete');
 jest.mock('../../email/emails');
+jest.mock('../../common/auth0.service', () => ({
+  auth0Service: { getUserProfile: jest.fn() },
+}));
 
 describe('adminDeleteHandler', () => {
   const _id = new ObjectId();
@@ -19,6 +23,10 @@ describe('adminDeleteHandler', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     (deleteUser as jest.Mock).mockResolvedValue(true);
+    (auth0Service.getUserProfile as jest.Mock).mockResolvedValue({
+      email: 'verified@b.com',
+      email_verified: true,
+    });
   });
 
   const account = { _id, auth0Id: 'auth0|1', email: 'a@b.com', name: 'Ann' };
@@ -31,7 +39,17 @@ describe('adminDeleteHandler', () => {
 
     await remove();
 
-    expect(sendAccountDeleted).toHaveBeenCalledWith({ email: 'a@b.com', name: 'Ann', deletedBy });
+    expect(sendAccountDeleted).toHaveBeenCalledWith({ email: 'verified@b.com', name: 'Ann', deletedBy });
+  });
+
+  it('sends no email if the Auth0 address is unverified', async () => {
+    (getUserBy as jest.Mock).mockResolvedValue(account);
+    (auth0Service.getUserProfile as jest.Mock).mockResolvedValue({ email: 'x@b.com' });
+
+    await run();
+
+    expect(deleteUser).toHaveBeenCalled();
+    expect(sendAccountDeleted).not.toHaveBeenCalled();
   });
 
   it('succeeds even if the email fails', async () => {
