@@ -22,6 +22,7 @@ const AdminDeleteUser = () => {
   const [selected, setSelected] = useState<UserSuggestion | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [notFoundTerm, setNotFoundTerm] = useState('');
+  const [failedTerm, setFailedTerm] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
 
   // deep link: /me/admin/delete-user?userId=<id>
@@ -45,6 +46,7 @@ const AdminDeleteUser = () => {
     const term = search.trim();
     if (selected || term.length < MIN_QUERY_LENGTH) {
       setSuggestions([]);
+      setIsSearching(false);
       return;
     }
     let cancelled = false;
@@ -54,6 +56,7 @@ const AdminDeleteUser = () => {
       if (!cancelled) {
         setSuggestions(results ?? []);
         setNotFoundTerm(results?.length === 0 ? term : '');
+        setFailedTerm(results ? '' : term);
         setIsSearching(false);
       }
     }, DEBOUNCE_MS);
@@ -114,6 +117,9 @@ const AdminDeleteUser = () => {
       {isSearching && <Loader />}
       {!selected && !isSearching && notFoundTerm && notFoundTerm === search.trim() && (
         <div>No user found</div>
+      )}
+      {!selected && !isSearching && failedTerm && failedTerm === search.trim() && (
+        <div>Search failed, please try again</div>
       )}
       {!selected && suggestions.length > 0 && (
         <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0' }}>

@@ -91,7 +91,11 @@ export default class EditProfile extends Component {
   onDelete = async () => {
     report('Member Area', 'Delete start', 'User details');
     if (window.confirm(messages.EDIT_DETAILS_DELETE_ACCOUNT_CONFIRM)) {
-      await this.props.api.deleteMentor(this.state.user);
+      const deleted = await this.props.api.deleteMentor(this.state.user);
+      if (!deleted) {
+        toast.error(messages.GENERIC_ERROR);
+        return;
+      }
       report('Member Area', 'Delete success', 'User details');
       this.context.logout();
     }

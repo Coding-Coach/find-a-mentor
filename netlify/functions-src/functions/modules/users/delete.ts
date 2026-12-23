@@ -23,13 +23,14 @@ const deleteUserAccount = async ({ _id, auth0Id }: Pick<User, '_id' | 'auth0Id'>
 export const handler: ApiHandler<unknown, User> = async (event, context) => {
   console.log('Self delete requested:', { userId: context.user._id.toString() });
   const result = await deleteUserAccount(context.user);
-  return success({ data: result }, 204);
+  // 200 with a body (not 204) so the client can parse the response
+  return success({ data: result });
 };
 
 // An admin deleting any user's account. Must be wrapped with `withAuth(..., { role: Role.ADMIN })`
 export const adminDeleteHandler: ApiHandler<unknown, User> = async (event, context) => {
   const { userId } = event.queryStringParameters ?? {};
-  console.log('Admin delete requested:', { adminId: context.user?._id?.toString(), userId });
+  console.log('Admin delete requested:', { adminId: context.user?.auth0Id, userId });
 
   if (!userId || !ObjectId.isValid(userId)) {
     console.error('Admin delete rejected: invalid user id', { userId });
@@ -43,7 +44,7 @@ export const adminDeleteHandler: ApiHandler<unknown, User> = async (event, conte
   }
 
   const result = await deleteUserAccount(user);
-  console.log('Admin delete completed:', { adminId: context.user?._id?.toString(), userId });
+  console.log('Admin delete completed:', { adminId: context.user?.auth0Id, userId });
   // 200 with a body (not 204) so the client can parse the response
   return success({ data: result });
 };
