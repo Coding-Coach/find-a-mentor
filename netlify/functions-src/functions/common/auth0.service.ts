@@ -63,18 +63,14 @@ class Auth0Service {
   async getUsersByEmail(email: string): Promise<Auth0User[]> {
     try {
       const { access_token } = await this.getAdminAccessToken();
-      // the lookup is case-sensitive: database logins are lower case, social ones keep the provider's
-      const variants = Array.from(new Set([email, email.toLowerCase()]))
-      const responses = await Promise.all(variants.map((variant) =>
-        axios.get<Auth0User[]>(`https://${this.auth0Domain}/api/v2/users-by-email`, {
-          params: { email: variant },
-          headers: {
-            Authorization: `Bearer ${access_token}`,
-          },
-        })
-      ))
-      const users = responses.flatMap(({ data }) => data)
-      return Array.from(new Map(users.map((user) => [user.user_id, user])).values())
+      // unlike /users-by-email, user search ignores the case of an email
+      const response = await axios.get<Auth0User[]>(`https://${this.auth0Domain}/api/v2/users`, {
+        params: { q: `email:"${email.replace(/["\\]/g, '\\$&')}"`, search_engine: 'v3' },
+        headers: {
+          Authorization: `Bearer ${access_token}`,
+        },
+      })
+      return response.data
     } catch (error) {
       console.error('getUsersByEmail, Error:', describeError(error))
       throw new Error('Error searching Auth0 users')

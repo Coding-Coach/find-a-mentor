@@ -8,7 +8,7 @@ const post = axios.post as jest.Mock;
 const get = axios.get as jest.Mock;
 
 // one test, as the token is cached for the life of the service
-it('keeps secrets out of logs, reuses the token and searches both casings', async () => {
+it('keeps secrets out of logs, reuses the token and searches by quoted email', async () => {
   const log = jest.spyOn(console, 'error').mockImplementation(() => {});
   post.mockRejectedValueOnce({ message: 'failed', config: { data: 'client_secret=s' }, response: { status: 429 } });
   await expect(auth0Service.getUsersByEmail('A@b.com')).rejects.toThrow();
@@ -22,5 +22,8 @@ it('keeps secrets out of logs, reuses the token and searches both casings', asyn
   await auth0Service.getUsersByEmail('a@b.com');
 
   expect(post).toHaveBeenCalledTimes(1);
-  expect(get.mock.calls.map(([, options]) => options.params.email)).toEqual(['A@b.com', 'a@b.com', 'a@b.com']);
+  await auth0Service.getUsersByEmail('a" OR email:*@b.com');
+
+  expect(get.mock.calls[0][1].params).toEqual({ q: 'email:"A@b.com"', search_engine: 'v3' });
+  expect(get.mock.calls[2][1].params.q).toBe('email:"a\\" OR email:*@b.com"');
 });

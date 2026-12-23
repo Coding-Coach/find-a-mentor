@@ -1,5 +1,5 @@
 import { handler } from '../../mcp';
-import { getUserBy, searchUsers } from '../../data/users';
+import { getUnclaimedUserByEmail, getUserBy, searchUsers } from '../../data/users';
 import { auth0Service } from '../../common/auth0.service';
 import { verifyToken } from '../../utils/auth';
 import { deleteLoginOnlyAccount, deleteUserAccount } from '../users/delete';
@@ -103,14 +103,46 @@ describe('admin MCP server', () => {
     expect(found.accounts[0].auth0Id).toBe('auth0|9');
   });
 
-  it('sends no notice when deleting an old login of an existing account', async () => {
-    (auth0Service.getUsersByEmail as jest.Mock).mockResolvedValue([{ user_id: 'auth0|1', email: 'a@b.com' }]);
-    (searchUsers as jest.Mock).mockResolvedValue([{ email: 'A@b.com' }]);
+  it.each([
+    ['another login has one', [{ _id: id }], null],
+    ['nobody has signed into it yet', [null], { _id: id }],
+  ])('sends no notice for an old login when an account remains: %s', async (_case, otherRecords, unclaimed) => {
+    (auth0Service.getUsersByEmail as jest.Mock).mockResolvedValue([{ user_id: 'auth0|1' }, { user_id: 'github|2' }]);
+    (getUnclaimedUserByEmail as jest.Mock).mockResolvedValue(unclaimed);
     givenRecords(null);
+    otherRecords.forEach((record) => (getUserBy as jest.Mock).mockResolvedValueOnce(record));
 
     await call('delete_user', { auth0Id: 'auth0|1', email: 'a@b.com' });
 
     expect(deleteLoginOnlyAccount).toHaveBeenCalledWith(expect.anything(), 'admin', { notify: false });
+  });
+
+  it('notifies when no account remains', async () => {
+    (auth0Service.getUsersByEmail as jest.Mock).mockResolvedValue([{ user_id: 'auth0|1' }]);
+    givenRecords(null);
+
+    await call('delete_user', { auth0Id: 'auth0|1', email: 'a@b.com' });
+
+    expect(deleteLoginOnlyAccount).toHaveBeenCalledWith(expect.anything(), 'admin', { notify: true });
+  });
+
+  it('still returns accounts when Auth0 fails', async () => {
+    (searchUsers as jest.Mock).mockResolvedValue([{ _id: id }]);
+    (auth0Service.getUsersByEmail as jest.Mock).mockRejectedValue(new Error('Error searching Auth0 users'));
+
+    const found = JSON.parse((await call('find_user', { query: 'a@b.com' })).content[0].text);
+
+    expect(found.accounts).toHaveLength(1);
+    expect(found.loginsError).toBe('Error searching Auth0 users');
+  });
+
+  it('marks which tool is destructive', async () => {
+    const response = await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+
+    expect(JSON.parse(response.body).result.tools.map(({ annotations }: any) => annotations)).toEqual([
+      { readOnlyHint: true },
+      { destructiveHint: true },
+    ]);
   });
 
   it('answers a batch with an error', async () => {
@@ -140,7 +172,6 @@ describe('admin MCP server', () => {
   it('deletes a login only when it has no record', async () => {
     (auth0Service.getUsersByEmail as jest.Mock).mockResolvedValue([{ user_id: 'auth0|1', email: 'a@b.com' }]);
     givenRecords({ _id: id }, null);
-    (searchUsers as jest.Mock).mockResolvedValue([]);
 
     expect((await call('delete_user', { auth0Id: 'auth0|1', email: 'a@b.com' })).isError).toBe(true);
     expect(deleteLoginOnlyAccount).not.toHaveBeenCalled();

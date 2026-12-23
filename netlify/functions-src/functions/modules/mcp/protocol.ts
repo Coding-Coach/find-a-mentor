@@ -3,6 +3,8 @@ export interface Tool {
   name: string;
   description: string;
   inputSchema: object;
+  // hints a client uses to decide when to ask before calling
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
   run: (args: Record<string, unknown>) => Promise<unknown>;
 }
 
