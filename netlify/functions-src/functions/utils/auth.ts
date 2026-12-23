@@ -64,7 +64,7 @@ export function withAuth(handler: ApiHandler, options: {
     try {
       const authHeader = event.headers.authorization
       // authentication is required unless a route explicitly opts out
-      const { role, authRequired = true, includeFullUser, emailVerificationRequired } = options
+      const { role, authRequired = true, includeFullUser, emailVerificationRequired = true } = options
 
       if (!authHeader?.startsWith('Bearer ')) {
         if (authRequired) {
@@ -79,6 +79,10 @@ export function withAuth(handler: ApiHandler, options: {
         return error('Unauthorized', 401)
       }
       if (emailVerificationRequired && !decodedToken.email_verified) {
+        // public routes serve unverified users as anonymous
+        if (!authRequired) {
+          return await handler(event, context)
+        }
         return error('Email is not verified', 403, ErrorCodes.EmailNotVerified)
       }
       context.user = {
@@ -91,7 +95,7 @@ export function withAuth(handler: ApiHandler, options: {
       // TODO: instead, set a custom prop on auth0 - is admin to save the call to the database and get it from the token
       // TODO: combine these 2 getCurrentUser calls
       if (role) {
-        const currentUser = await getCurrentUser(decodedToken.sub)
+        const currentUser = await getCurrentUser(decodedToken.sub, decodedToken.email_verified)
         if (!currentUser.roles.includes(role)) {
           return error('Unauthorized', 401)
         }
