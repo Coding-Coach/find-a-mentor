@@ -2,7 +2,16 @@ import type { ApiHandler } from '../../types';
 import { error, success } from '../../utils/response';
 import { getUserById, getUserBy, upsertUser } from '../../data/users';
 import { pickProfileFields } from './profileFields';
-import type { User } from '../../common/interfaces/user.interface';
+import { toPublicUser } from './publicUser';
+import { Role, User } from '../../common/interfaces/user.interface';
+
+const isAdmin = async (auth0Id?: string) => {
+  if (!auth0Id) {
+    return false;
+  }
+  const viewer = await getUserBy('auth0Id', auth0Id);
+  return !!viewer?.roles?.includes(Role.ADMIN);
+};
 
 export const handler: ApiHandler = async (event, context) => {
   const userId = event.queryStringParameters?.userId;
@@ -21,8 +30,9 @@ export const handler: ApiHandler = async (event, context) => {
     return error('User not found', 404);
   }
 
+  // admins need the contact details to manage accounts
   return success({
-    data: user,
+    data: (await isAdmin(currentUserAuth0Id)) ? user : toPublicUser(user),
   });
 }
 

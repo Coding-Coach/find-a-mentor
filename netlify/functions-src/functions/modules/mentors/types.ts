@@ -29,7 +29,7 @@ export interface GetMentorsQuery {
 }
 
 export interface GetMentorsResponse {
-  data: Mentor[]
+  data: Partial<Mentor>[]
   filters: any[]
   pagination: PaginationParams;
 }
