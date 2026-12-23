@@ -8,7 +8,7 @@ import { auth0Service } from '../../common/auth0.service'
 import { withAuth } from '../../utils/auth'
 import { getUserBy, upsertUser } from '../../data/users'
 
-export const getCurrentUser = async (auth0Id: string): Promise<User> => {
+export const getCurrentUser = async (auth0Id: string, isEmailVerified = false): Promise<User> => {
   const currentUser = await getUserBy('auth0Id', auth0Id);
   if (!currentUser) {
     // ...existing code for fetching user from Auth0 and handling new user creation...
@@ -16,6 +16,17 @@ export const getCurrentUser = async (auth0Id: string): Promise<User> => {
 
     const existingMentor = await getUserBy('email', user.email)
     if (existingMentor) {
+      // An unverified email doesn't prove ownership of the account, so nothing is linked or saved
+      if (!isEmailVerified) {
+        return {
+          auth0Id,
+          email: user.email,
+          name: user.nickname,
+          avatar: user.picture,
+          roles: [Role.MEMBER],
+          createdAt: existingMentor.createdAt,
+        } as User;
+      }
       const userDto: UserDto = new UserDto({
         _id: existingMentor._id,
         auth0Id,
@@ -57,7 +68,7 @@ const getCurrentUserHandler: ApiHandler = async (_event: HandlerEvent, context: 
   if (!auth0Id) {
     return error('Unauthorized: user not found', 401)
   }
-  const currentUser = await getCurrentUser(auth0Id);
+  const currentUser = await getCurrentUser(auth0Id, context.user?.email_verified);
 
   // Use stored avatar if exists, otherwise fallback to Auth0 picture
   const avatarUrl = currentUser.avatar || context.user?.picture;

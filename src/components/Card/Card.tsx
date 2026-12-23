@@ -4,6 +4,7 @@ import orderBy from 'lodash/orderBy';
 import classNames from 'classnames';
 import Link from '../Link/Link';
 import { Tooltip } from 'react-tippy';
+import { toast } from 'react-toastify';
 
 import './Card.css';
 import StyledCard from './Card.css';
@@ -82,7 +83,7 @@ const CTAButton = ({ tooltipProps, onClick, text, link }: CTAButtonProps) => {
 const ApplyButton = ({ mentor }: { mentor: Mentor }) => {
   const { isMobile } = useDeviceType();
   const [openModal] = useModal(<MentorshipRequest mentor={mentor} />);
-  const { isAuthenticated } = useUser();
+  const { isAuthenticated, isNotYetVerified } = useUser();
   const auth = useAuth();
 
   const applyOnClick = () => {
@@ -93,7 +94,11 @@ const ApplyButton = ({ mentor }: { mentor: Mentor }) => {
   const tooltipMessage = isAuthenticated
     ? messages.CARD_APPLY_REQUEST_TOOLTIP
     : messages.CARD_APPLY_TOOLTIP;
-  const handleClick = isAuthenticated ? openModal : applyOnClick;
+  const askToVerify = () => {
+    toast.info(messages.CARD_VERIFY_EMAIL);
+  };
+  const applyAsUser = isNotYetVerified ? askToVerify : openModal;
+  const handleClick = isAuthenticated ? applyAsUser : applyOnClick;
 
   return (
     <CTAButton
@@ -145,14 +150,16 @@ const LikeButton = ({
 
 const CardHeader = ({mentor, onFavMentor, isFav}) => {
   const {country, mentorID} = mentor;
-  const { currentUser } = useUser();
+  const { currentUser, isNotYetVerified } = useUser();
   const auth = useAuth();
   const { setFilterParams } = useFilterParams();
   const handleCountryClick = (country: Country) => {
     setFilterParams('country', country);
   };
   const toggleFav = () => {
-    if (currentUser) {
+    if (isNotYetVerified) {
+      toast.info(messages.CARD_VERIFY_EMAIL);
+    } else if (currentUser) {
       isFav = !isFav;
       onFavMentor(mentor);
     } else {

@@ -23,7 +23,6 @@ export const handler: ApiHandler = withDB(
     })],
     ['/verify', 'POST', withAuth(verifyUserHandler, {
       emailVerificationRequired: false,
-      includeFullUser: true,
     })],
     ['/:userId', 'GET', withAuth(getUserInfoHandler, {
       authRequired: false,
