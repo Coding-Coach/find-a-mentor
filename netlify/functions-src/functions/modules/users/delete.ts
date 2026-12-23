@@ -23,7 +23,6 @@ const deleteUserAccount = async ({ _id, auth0Id }: Pick<User, '_id' | 'auth0Id'>
 export const handler: ApiHandler<unknown, User> = async (event, context) => {
   console.log('Self delete requested:', { userId: context.user._id.toString() });
   const result = await deleteUserAccount(context.user);
-  // 200 with a body (not 204) so the client can parse the response
   return success({ data: result });
 };
 
@@ -45,6 +44,5 @@ export const adminDeleteHandler: ApiHandler<unknown, User> = async (event, conte
 
   const result = await deleteUserAccount(user);
   console.log('Admin delete completed:', { adminId: context.user?.auth0Id, userId });
-  // 200 with a body (not 204) so the client can parse the response
   return success({ data: result });
 };
