@@ -5,9 +5,39 @@ import { deleteUser, getUserBy } from '../../data/users';
 import { DataError } from '../../data/errors';
 import { deleteUser as deleteUserFromAuth0 } from '../../admin/delete';
 import { success } from '../../utils/response';
+import { sendAccountDeleted } from '../../email/emails';
+import { auth0Service } from '../../common/auth0.service';
+import type { DeletedBy } from '../../email/interfaces/email.interface';
+
+type DeletableUser = Pick<User, '_id' | 'auth0Id' | 'email' | 'name'>;
+
+// Profile emails are editable and unverified, so prefer the verified Auth0 address.
+// Must run before the Auth0 account is deleted.
+const getNoticeEmail = async ({ _id, auth0Id, email }: DeletableUser) => {
+  if (!auth0Id) {
+    return email;
+  }
+  try {
+    const profile = await auth0Service.getUserProfile(auth0Id);
+    return profile.email_verified ? profile.email : undefined;
+  } catch (error) {
+    console.error('Error getting the address for the account deleted email:', { userId: _id.toString(), error });
+  }
+};
+
+// A failed email must not fail a deletion that already happened
+const notifyAccountDeleted = async ({ _id, name }: DeletableUser, email: string, deletedBy: DeletedBy) => {
+  try {
+    await sendAccountDeleted({ email, name, deletedBy });
+  } catch (error) {
+    console.error('Error sending account deleted email:', { userId: _id.toString(), error });
+  }
+};
 
 // Auth0 goes first: if it fails, the user is still in the DB and the delete can be retried
-const deleteUserAccount = async ({ _id, auth0Id }: Pick<User, '_id' | 'auth0Id'>) => {
+const deleteUserAccount = async (user: DeletableUser, deletedBy: DeletedBy) => {
+  const { _id, auth0Id } = user;
+  const noticeEmail = await getNoticeEmail(user);
   // imported users who never logged in have no Auth0 account
   if (auth0Id) {
     console.log('Deleting user from Auth0:', { userId: _id.toString(), auth0Id });
@@ -16,13 +46,16 @@ const deleteUserAccount = async ({ _id, auth0Id }: Pick<User, '_id' | 'auth0Id'>
   console.log('Deleting user from DB:', { userId: _id.toString() });
   const result = await deleteUser(_id);
   console.log('User deleted from DB:', { userId: _id.toString(), result });
+  if (noticeEmail) {
+    await notifyAccountDeleted(user, noticeEmail, deletedBy);
+  }
   return result;
 };
 
 // A user deleting their own account
 export const handler: ApiHandler<unknown, User> = async (event, context) => {
   console.log('Self delete requested:', { userId: context.user._id.toString() });
-  const result = await deleteUserAccount(context.user);
+  const result = await deleteUserAccount(context.user, 'self');
   return success({ data: result });
 };
 
@@ -42,7 +75,7 @@ export const adminDeleteHandler: ApiHandler<unknown, User> = async (event, conte
     throw new DataError(404, 'User not found');
   }
 
-  const result = await deleteUserAccount(user);
+  const result = await deleteUserAccount(user, 'admin');
   console.log('Admin delete completed:', { adminId: context.user?.auth0Id, userId });
   return success({ data: result });
 };

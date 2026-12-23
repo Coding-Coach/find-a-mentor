@@ -22,7 +22,7 @@ class Auth0Service {
     }
   }
 
-  async getUserProfile(auth0Id: string): Promise<AxiosResponse<{ email: string, nickname: string, picture: string }>['data']> {
+  async getUserProfile(auth0Id: string): Promise<AxiosResponse<{ email: string, email_verified?: boolean, nickname: string, picture: string }>['data']> {
     try {
       const { access_token } = await this.getAdminAccessToken();
       const response = await axios.get(`https://${this.auth0Domain}/api/v2/users/${auth0Id}`, {
