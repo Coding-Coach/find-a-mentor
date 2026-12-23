@@ -63,7 +63,8 @@ export function withAuth(handler: ApiHandler, options: {
   return async (event, context): Promise<HandlerResponse> => {
     try {
       const authHeader = event.headers.authorization
-      const { role, authRequired, includeFullUser, emailVerificationRequired } = options
+      // authentication is required unless a route explicitly opts out
+      const { role, authRequired = true, includeFullUser, emailVerificationRequired } = options
 
       if (!authHeader?.startsWith('Bearer ')) {
         if (authRequired) {

@@ -1,6 +1,7 @@
 import type { ApiHandler } from '../../types';
 import { error, success } from '../../utils/response';
-import { getUserById, upsertUser } from '../../data/users';
+import { getUserById, getUserBy, upsertUser } from '../../data/users';
+import { pickProfileFields } from './profileFields';
 import type { User } from '../../common/interfaces/user.interface';
 
 export const handler: ApiHandler = async (event, context) => {
@@ -36,7 +37,16 @@ export const updateUserInfoHandler: ApiHandler<User> = async (event, context) =>
       return error('Unauthorized', 401);
     }
 
-    const upsertedUser = await upsertUser(user);
+    // the record to update comes from the token, never from the request body
+    const currentUser = await getUserBy('auth0Id', context.user.auth0Id);
+    if (!currentUser) {
+      return error('User not found', 404);
+    }
+
+    const upsertedUser = await upsertUser({
+      ...pickProfileFields(user),
+      _id: currentUser._id,
+    });
     return success({
       data: upsertedUser,
     });
