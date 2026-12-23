@@ -74,7 +74,13 @@ export function withAuth(handler: ApiHandler, options: {
       }
 
       const token = authHeader.split(' ')[1]
-      const decodedToken = await verifyToken(token)
+      let decodedToken: jwt.JwtPayload
+      try {
+        decodedToken = await verifyToken(token)
+      } catch {
+        // an expired or invalid token is no worse than no token on a public route
+        return authRequired ? error('Unauthorized', 401) : await handler(event, context)
+      }
       if (!decodedToken.sub || decodedToken.aud !== CLIENT_ID || decodedToken.iss !== `https://${AUTH0_DOMAIN}/`) {
         return error('Unauthorized', 401)
       }

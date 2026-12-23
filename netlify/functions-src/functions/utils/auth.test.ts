@@ -64,3 +64,24 @@ describe('withAuth with an unverified email', () => {
     expect(response.statusCode).toBe(200);
   });
 });
+
+describe('withAuth with an expired token', () => {
+  const inner = jest.fn().mockResolvedValue({ statusCode: 200 });
+  const event: any = { headers: { authorization: 'Bearer t' } };
+
+  beforeEach(() => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    (jwt.verify as jest.Mock).mockImplementation((_token, _key, _options, done) =>
+      done(new Error('jwt expired'))
+    );
+  });
+
+  it('serves a public route as anonymous', async () => {
+    const response = await withAuth(inner, { authRequired: false })(event, {} as any);
+    expect(response.statusCode).toBe(200);
+  });
+
+  it('rejects a protected route with 401', async () => {
+    expect((await withAuth(inner)(event, {} as any)).statusCode).toBe(401);
+  });
+});

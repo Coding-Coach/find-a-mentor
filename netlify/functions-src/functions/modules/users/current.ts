@@ -24,7 +24,7 @@ export const getCurrentUser = async (auth0Id: string, isEmailVerified = false): 
           name: user.nickname,
           avatar: user.picture,
           roles: [Role.MEMBER],
-          createdAt: new Date(),
+          createdAt: existingMentor.createdAt,
         } as User;
       }
       const userDto: UserDto = new UserDto({
