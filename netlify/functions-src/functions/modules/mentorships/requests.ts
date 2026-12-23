@@ -1,5 +1,4 @@
 import { ObjectId } from 'mongodb';
-import { HandlerEvent } from '@netlify/functions';
 import { getCollection } from '../../utils/db';
 import { error, success } from '../../utils/response';
 import { getMenteeOpenRequestsCount, getMentorContactURL, getMentorships, upsertMentorship } from '../../data/mentorships';
@@ -8,6 +7,7 @@ import type { ApiHandler } from '../../types';
 import { DataError } from '../../data/errors';
 import { sendMentorshipAccepted, sendMentorshipDeclined, sendMentorshipRequestCancelled } from '../../email/emails';
 import type { User } from '../../common/interfaces/user.interface';
+import { canSetStatus, canViewRequests } from './permissions';
 
 export const updateMentorshipRequestHandler: ApiHandler<Mentorship, User> = async (event, context) => {
   const { mentorshipId } = event.queryStringParameters || {};
@@ -19,6 +19,14 @@ export const updateMentorshipRequestHandler: ApiHandler<Mentorship, User> = asyn
   }
 
   try {
+    const mentorship = await getCollection<Mentorship>('mentorships').findOne({ _id: new ObjectId(mentorshipId) });
+    if (!mentorship) {
+      return error(`mentorships ${mentorshipId} not found`, 404);
+    }
+    if (!canSetStatus(mentor, mentorship, status)) {
+      return error('Forbidden', 403);
+    }
+
     const mentorshipToUpsert = {
       _id: new ObjectId(mentorshipId),
       status,
@@ -76,9 +84,12 @@ export const updateMentorshipRequestHandler: ApiHandler<Mentorship, User> = asyn
   }
 };
 
-const mentorshipHandler = async (event: HandlerEvent) => {
+const mentorshipHandler: ApiHandler<unknown, User> = async (event, context) => {
   try {
     const query = event.queryStringParameters || {};
+    if (!query.userId || !canViewRequests(context.user, query.userId)) {
+      return error('Forbidden', 403);
+    }
     const mentorships = await getMentorships(query);
     return success({ data: mentorships });
   } catch (err) {

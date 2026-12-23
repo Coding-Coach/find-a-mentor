@@ -10,7 +10,9 @@ import type { ApiHandler } from './types';
 export const handler: ApiHandler = withDB(
   withRouter([
     ['/', 'GET', withAuth(getAllMentorshipsHandler, { role: Role.ADMIN })],
-    ['/:userId/requests', 'GET', withAuth(mentorshipsRequestsHandler)],
+    ['/:userId/requests', 'GET', withAuth(mentorshipsRequestsHandler, {
+      includeFullUser: true,
+    })],
     ['/:userId/requests/:mentorshipId', 'PUT', withAuth(updateMentorshipRequestHandler, {
       includeFullUser: true,
     })],
