@@ -324,7 +324,11 @@ const EditMentorDetails = ({
   const onDelete = async () => {
     report('Member Area', 'Delete start', 'User details');
     if (window.confirm(messages.EDIT_DETAILS_DELETE_ACCOUNT_CONFIRM)) {
-      await api.deleteMentor(details._id);
+      const deleted = await api.deleteMentor(details._id);
+      if (!deleted) {
+        toast.error(messages.GENERIC_ERROR);
+        return;
+      }
       report('Member Area', 'Delete success', 'User details');
       logout();
     }
