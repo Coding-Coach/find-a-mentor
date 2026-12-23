@@ -1,10 +1,12 @@
 import { ObjectId } from 'mongodb';
-import { adminDeleteHandler } from './delete';
+import { adminDeleteHandler, handler as selfDeleteHandler } from './delete';
 import { deleteUser, getUserBy } from '../../data/users';
 import { deleteUser as deleteUserFromAuth0 } from '../../admin/delete';
+import { sendAccountDeleted } from '../../email/emails';
 
 jest.mock('../../data/users');
 jest.mock('../../admin/delete');
+jest.mock('../../email/emails');
 
 describe('adminDeleteHandler', () => {
   const _id = new ObjectId();
@@ -17,6 +19,34 @@ describe('adminDeleteHandler', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     (deleteUser as jest.Mock).mockResolvedValue(true);
+  });
+
+  const account = { _id, auth0Id: 'auth0|1', email: 'a@b.com', name: 'Ann' };
+
+  it.each([
+    ['admin', () => run()],
+    ['self', () => selfDeleteHandler(event, { user: account } as any)],
+  ])('emails the user after a delete by %s', async (deletedBy, remove) => {
+    (getUserBy as jest.Mock).mockResolvedValue(account);
+
+    await remove();
+
+    expect(sendAccountDeleted).toHaveBeenCalledWith({ email: 'a@b.com', name: 'Ann', deletedBy });
+  });
+
+  it('succeeds even if the email fails', async () => {
+    (getUserBy as jest.Mock).mockResolvedValue(account);
+    (sendAccountDeleted as jest.Mock).mockRejectedValue(new Error('mail down'));
+
+    expect((await run())?.statusCode).toBe(200);
+  });
+
+  it('sends no email if the deletion fails', async () => {
+    (getUserBy as jest.Mock).mockResolvedValue(account);
+    (deleteUserFromAuth0 as jest.Mock).mockRejectedValue(new Error('Auth0 down'));
+
+    await expect(run()).rejects.toThrow('Auth0 down');
+    expect(sendAccountDeleted).not.toHaveBeenCalled();
   });
 
   it('waits for Auth0 before deleting from the DB', async () => {
