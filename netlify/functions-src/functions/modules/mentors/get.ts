@@ -4,6 +4,7 @@ import { withAuth } from '../../utils/auth';
 import { getCollection } from '../../utils/db';
 import { success } from '../../utils/response';
 import type { GetMentorsQuery, GetMentorsResponse, Mentor } from './types';
+import { toPublicUser } from '../users/publicUser';
 
 const getMentors = async (query: GetMentorsQuery, user?: AuthUser): Promise<GetMentorsResponse> => {
   const { available, tags, country, spokenLanguages, page: pageInQuery = '1', limit: limitInQuery = '20' } = query;
@@ -98,7 +99,7 @@ const getMentors = async (query: GetMentorsQuery, user?: AuthUser): Promise<GetM
   const mentors = await collection.aggregate<Mentor>(pipeline).toArray();
 
   return {
-    data: mentors,
+    data: mentors.map(toPublicUser),
     filters: [],
     pagination: {
       hasMore: mentors.length === limit,
