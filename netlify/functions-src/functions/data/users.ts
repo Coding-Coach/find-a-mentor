@@ -102,6 +102,13 @@ export const getUserBy = async <T extends keyof Pick<User, '_id' | 'auth0Id' | '
   return user;
 }
 
+// records nobody has signed into, so their email can't have been edited by a user
+export const getUnclaimedUserByEmail = async (email: string) => {
+  const escaped = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return getCollection<User>('users')
+    .findOne({ email: new RegExp(`^${escaped}$`, 'i'), auth0Id: { $not: /./ } });
+}
+
 export const searchUsers = async (query: string, limit = 10) => {
   const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const regex = new RegExp(escaped, 'i');

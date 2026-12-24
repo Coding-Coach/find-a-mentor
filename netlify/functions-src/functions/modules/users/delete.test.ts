@@ -1,5 +1,5 @@
 import { ObjectId } from 'mongodb';
-import { adminDeleteHandler, handler as selfDeleteHandler } from './delete';
+import { adminDeleteHandler, deleteLoginOnlyAccount, handler as selfDeleteHandler } from './delete';
 import { deleteUser, getUserBy } from '../../data/users';
 import { deleteUser as deleteUserFromAuth0 } from '../../admin/delete';
 import { sendAccountDeleted } from '../../email/emails';
@@ -97,5 +97,24 @@ describe('adminDeleteHandler', () => {
     await run();
     expect(deleteUserFromAuth0).not.toHaveBeenCalled();
     expect(deleteUser).toHaveBeenCalledWith(_id);
+  });
+});
+
+describe('deleting a login with no record', () => {
+  const login = { user_id: 'auth0|1', email: 'a@b.com', name: 'a@b.com', nickname: 'ann', email_verified: true };
+
+  beforeEach(() => jest.resetAllMocks());
+
+  it('greets by nickname when the name is just the email', async () => {
+    expect(await deleteLoginOnlyAccount(login, 'admin')).toBe(true);
+    expect(sendAccountDeleted).toHaveBeenCalledWith({ email: 'a@b.com', name: 'ann', deletedBy: 'admin' });
+  });
+
+  it('reports that no email went out', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    (sendAccountDeleted as jest.Mock).mockRejectedValue(new Error('down'));
+
+    expect(await deleteLoginOnlyAccount(login, 'admin')).toBe(false);
+    expect(await deleteLoginOnlyAccount({ ...login, email_verified: false }, 'admin')).toBe(false);
   });
 });
