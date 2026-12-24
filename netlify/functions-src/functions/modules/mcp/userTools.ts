@@ -111,8 +111,8 @@ const deleteUser: Tool = {
     }
     // an old login of someone who still has an account: don't tell them it was deleted
     const notify = !(await hasAccount(email, logins.filter((other) => other !== login)));
-    await deleteLoginOnlyAccount(login, 'admin', { notify });
-    return { deleted: auth0Id, notified: notify };
+    const notified = await deleteLoginOnlyAccount(login, 'admin', { notify });
+    return { deleted: auth0Id, notified };
   },
 };
 

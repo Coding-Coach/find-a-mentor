@@ -117,6 +117,16 @@ describe('admin MCP server', () => {
     expect(deleteLoginOnlyAccount).toHaveBeenCalledWith(expect.anything(), 'admin', { notify: false });
   });
 
+  it('reports whether an email was actually sent', async () => {
+    (auth0Service.getUsersByEmail as jest.Mock).mockResolvedValue([{ user_id: 'auth0|1' }]);
+    (deleteLoginOnlyAccount as jest.Mock).mockResolvedValue(false);
+    givenRecords(null);
+
+    const result = await call('delete_user', { auth0Id: 'auth0|1', email: 'a@b.com' });
+
+    expect(JSON.parse(result.content[0].text).notified).toBe(false);
+  });
+
   it('notifies when no account remains', async () => {
     (auth0Service.getUsersByEmail as jest.Mock).mockResolvedValue([{ user_id: 'auth0|1' }]);
     givenRecords(null);

@@ -29,8 +29,10 @@ const getNoticeEmail = async ({ _id, auth0Id, email }: DeletableUser) => {
 const notifyAccountDeleted = async (userId: string, name: string, email: string, deletedBy: DeletedBy) => {
   try {
     await sendAccountDeleted({ email, name, deletedBy });
+    return true;
   } catch (error) {
     console.error('Error sending account deleted email:', { userId, error });
+    return false;
   }
 };
 
@@ -52,17 +54,19 @@ export const deleteUserAccount = async (user: DeletableUser, deletedBy: DeletedB
   return result;
 };
 
-// A login that never got a database record
+// A login that never got a database record. Resolves to whether an email was sent
 export const deleteLoginOnlyAccount = async (
-  { user_id, email, email_verified, name }: Auth0User,
+  { user_id, email, email_verified, name, nickname }: Auth0User,
   deletedBy: DeletedBy,
   { notify = true } = {}
 ) => {
   console.log('Deleting user from Auth0:', { auth0Id: user_id });
   await deleteUserFromAuth0(user_id);
-  if (notify && email_verified) {
-    await notifyAccountDeleted(user_id, name, email, deletedBy);
+  if (!notify || !email_verified) {
+    return false;
   }
+  // Auth0 uses the email as the name of password signups
+  return notifyAccountDeleted(user_id, name === email ? nickname || 'there' : name, email, deletedBy);
 };
 
 // A user deleting their own account

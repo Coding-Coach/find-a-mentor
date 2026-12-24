@@ -6,14 +6,23 @@ export interface Auth0User {
   email: string
   email_verified?: boolean
   name: string
+  nickname?: string
   last_login?: string
 }
 
 // an Axios error carries the whole request, secret and token included, so never log it as is
 const describeError = (error: unknown) => {
-  const { message, response } = error as { message?: string, response?: { status?: number } }
-  return { message, status: response?.status }
+  const { message, response } = error as {
+    message?: string,
+    response?: { status?: number, data?: { error?: string, errorCode?: string, message?: string } },
+  }
+  // only these fields of the response, which say why and echo nothing secret
+  const { error: code, errorCode, message: reason } = response?.data ?? {}
+  return { message, status: response?.status, code, errorCode, reason }
 }
+
+// short, so a change of permissions takes effect soon
+const MAX_TOKEN_CACHE_SECONDS = 5 * 60
 
 class Auth0Service {
   private readonly auth0Domain = Config.auth0.backend.DOMAIN
@@ -24,7 +33,7 @@ class Auth0Service {
   private token?: { access_token: string, expiresAt: number }
 
   async getAdminAccessToken(): Promise<AxiosResponse<{ access_token: string }>['data']> {
-    // reused until a minute before it expires, to spare the token quota
+    // reused for a while, to spare the token quota
     if (this.token && Date.now() < this.token.expiresAt) {
       return this.token
     }
@@ -36,7 +45,7 @@ class Auth0Service {
         grant_type: 'client_credentials',
       })
       const { access_token, expires_in = 0 } = response.data
-      this.token = { access_token, expiresAt: Date.now() + (expires_in - 60) * 1000 }
+      this.token = { access_token, expiresAt: Date.now() + Math.min(expires_in - 60, MAX_TOKEN_CACHE_SECONDS) * 1000 }
       return response.data
     } catch (error) {
       console.error('getAdminAccessToken, Error:', describeError(error))
