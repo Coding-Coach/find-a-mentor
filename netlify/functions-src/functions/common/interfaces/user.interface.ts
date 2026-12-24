@@ -22,6 +22,8 @@ export interface User {
   email: string;
   name: string;
   avatar?: string;
+  title?: string;
+  description?: string;
   roles: Role[];
   country?: string;
   image?: {

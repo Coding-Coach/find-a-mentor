@@ -1,5 +1,6 @@
 import type { ObjectId, OptionalId } from 'mongodb'
 import type { PaginationParams } from '../../types'
+import type { PublicUser } from '../users/publicUser'
 
 export interface Mentor {
   _id: string
@@ -29,7 +30,7 @@ export interface GetMentorsQuery {
 }
 
 export interface GetMentorsResponse {
-  data: Partial<Mentor>[]
+  data: PublicUser[]
   filters: any[]
   pagination: PaginationParams;
 }
