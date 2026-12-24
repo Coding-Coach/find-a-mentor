@@ -155,6 +155,11 @@ export default class ApiService {
         return mentor;
       }
     }
+    return this.fetchUser(userId);
+  }
+
+  // skips the cached mentor list, which holds public fields only
+  fetchUser = async (userId: string) => {
     const response = await this.makeApiCall<User>(`${paths.USERS}/${userId}`);
     if (response?.success) {
       return response.data;

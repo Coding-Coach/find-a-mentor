@@ -31,7 +31,7 @@ const AdminDeleteUser = () => {
       return;
     }
     let cancelled = false;
-    api.getUser(routeQuery.userId).then((user) => {
+    api.fetchUser(routeQuery.userId).then((user) => {
       if (!cancelled && user) {
         setSelected(user as UserSuggestion);
       }

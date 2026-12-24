@@ -1,4 +1,4 @@
-import type { User } from '../../common/interfaces/user.interface';
+import { Role, User } from '../../common/interfaces/user.interface';
 
 export type PublicUser = Pick<
   User,
@@ -32,7 +32,13 @@ const PUBLIC_FIELDS: Record<keyof PublicUser, true> = {
   roles: true,
 };
 
-export const toPublicUser = (user: object) =>
-  Object.fromEntries(
+export const toPublicUser = (user: object) => {
+  const publicUser = Object.fromEntries(
     Object.entries(user).filter(([key]) => Object.prototype.hasOwnProperty.call(PUBLIC_FIELDS, key))
   ) as PublicUser;
+
+  // who is an admin is nobody else's business
+  return publicUser.roles
+    ? { ...publicUser, roles: publicUser.roles.filter((role) => role !== Role.ADMIN) }
+    : publicUser;
+};

@@ -7,11 +7,12 @@ const record = {
   _id: '1',
   name: 'Ann',
   channels: [],
+  roles: ['Mentor', 'Admin'],
   email: 'a@b.com',
   auth0Id: 'auth0|1',
   email_verified: true,
 };
-const publicRecord = { _id: '1', name: 'Ann', channels: [] };
+const publicRecord = { _id: '1', name: 'Ann', channels: [], roles: ['Mentor'] };
 
 const viewProfile = async (auth0Id?: string) => {
   const response: any = await handler(
